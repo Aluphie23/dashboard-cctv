@@ -6,8 +6,9 @@ import { HlsPlayer } from '@/components/HlsPlayer';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
+import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Camera, MapPin, Activity, AlertTriangle, Power } from 'lucide-react';
+import { Camera, MapPin, Activity, AlertTriangle, Power, Search } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface CameraData {
@@ -23,6 +24,7 @@ export default function DashboardPage() {
   const [cameras, setCameras] = useState<CameraData[]>([]);
   const [selectedCamera, setSelectedCamera] = useState<CameraData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Poll for camera status every 10 seconds
   useEffect(() => {
@@ -102,9 +104,20 @@ export default function DashboardPage() {
             <h1 className="text-2xl font-bold text-white tracking-tight">Monitoring CCTV</h1>
             <p className="text-zinc-400">Pantau semua kamera secara real-time</p>
           </div>
-          
-          <div className="flex items-center space-x-2 bg-zinc-900 border border-zinc-800 rounded-lg p-2">
-            <div className="flex items-center space-x-2 px-3">
+          <div className="flex flex-col sm:flex-row items-center gap-4">
+            <div className="relative w-full sm:w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+              <Input
+                type="text"
+                placeholder="Cari kamera atau lokasi..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9 bg-zinc-900 border-zinc-800 text-zinc-200 placeholder:text-zinc-500 focus-visible:ring-blue-500"
+              />
+            </div>
+            
+            <div className="flex items-center space-x-2 bg-zinc-900 border border-zinc-800 rounded-lg p-2 w-full sm:w-auto">
+              <div className="flex items-center space-x-2 px-3">
               <span className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]"></span>
               <span className="text-sm font-medium text-zinc-300">
                 {cameras.filter(c => c.status === 'online').length} Online
@@ -128,7 +141,12 @@ export default function DashboardPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {cameras.map((camera) => (
+            {cameras
+              .filter(camera => 
+                camera.nama.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                camera.lokasi.toLowerCase().includes(searchQuery.toLowerCase())
+              )
+              .map((camera) => (
               <Card 
                 key={camera.id} 
                 className={`overflow-hidden border-zinc-800 bg-zinc-900/40 hover:bg-zinc-800/60 transition-all cursor-pointer group hover:shadow-lg ${
