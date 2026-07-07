@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { ShieldCheck, Video, LockKeyhole, Activity, Cctv } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -29,7 +30,7 @@ export default function LoginPage() {
         toast.error(error.message || 'Login failed');
       } else {
         toast.success('Login successful');
-        router.push('/');
+        router.push('/admin');
         router.refresh();
       }
     } catch (err) {
@@ -92,7 +93,12 @@ export default function LoginPage() {
 
       {/* Right Column - Login Form */}
       <div className="w-full lg:w-1/2 flex items-center justify-center p-8 lg:p-24 relative">
-        <div className="w-full max-w-[400px] space-y-8 relative z-10">
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.2 }}
+          className="w-full max-w-[400px] space-y-8 relative z-10"
+        >
           
           <div className="text-center lg:text-left">
             <div className="lg:hidden mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 shadow-[0_0_20px_rgba(37,99,235,0.4)] mb-6">
@@ -162,7 +168,7 @@ export default function LoginPage() {
             </Button>
           </form>
           
-        </div>
+        </motion.div>
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Navbar } from '@/components/layout/Navbar';
+import { AdminNavbar } from '@/components/layout/AdminNavbar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -89,7 +89,7 @@ export default function LogsPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-zinc-950 text-zinc-50">
-      <Navbar />
+      <AdminNavbar />
       
       <main className="flex-1 container mx-auto p-4 md:p-6 space-y-6">
         <div>

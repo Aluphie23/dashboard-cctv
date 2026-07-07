@@ -22,13 +22,14 @@ export default async function proxy(request: NextRequest) {
     );
 
     const isLoginPage = request.nextUrl.pathname.startsWith("/login");
+    const isPublicRoute = request.nextUrl.pathname === "/" || request.nextUrl.pathname.startsWith("/api/cameras") || request.nextUrl.pathname.startsWith("/map");
 
-    if (!session && !isLoginPage) {
+    if (!session && !isLoginPage && !isPublicRoute) {
         return NextResponse.redirect(new URL("/login", request.url));
     }
 
     if (session && isLoginPage) {
-        return NextResponse.redirect(new URL("/", request.url));
+        return NextResponse.redirect(new URL("/admin", request.url));
     }
 
     return NextResponse.next();

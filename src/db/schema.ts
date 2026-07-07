@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real } from 'drizzle-orm/sqlite-core';
 
 export const users = sqliteTable('user', {
   id: text('id').primaryKey(),
@@ -52,6 +52,8 @@ export const cameras = sqliteTable('camera', {
   lokasi: text('lokasi').notNull(),
   urlHls: text('urlHls').notNull(),
   status: text('status', { enum: ['online', 'offline', 'error'] }).default('offline').notNull(),
+  latitude: real('latitude'),
+  longitude: real('longitude'),
   updatedAt: integer('updatedAt', { mode: 'timestamp' }),
 });
 
