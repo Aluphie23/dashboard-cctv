@@ -24,7 +24,13 @@ export default function MapPage() {
   useEffect(() => {
     fetch('/api/cameras')
       .then(res => res.json())
-      .then(data => setCameras(data))
+      .then(data => {
+        if (Array.isArray(data)) {
+          setCameras(data);
+        } else {
+          console.error('Expected array of cameras, got:', data);
+        }
+      })
       .catch(err => console.error(err));
   }, []);
 
