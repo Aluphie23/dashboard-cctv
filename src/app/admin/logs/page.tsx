@@ -1,131 +1,140 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { format } from 'date-fns';
+import { id as localeId } from 'date-fns/locale';
+import { Activity, Filter, RefreshCw, Search } from 'lucide-react';
 import { AdminNavbar } from '@/components/layout/AdminNavbar';
+import { StatusBadge } from '@/components/StatusBadge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { format } from 'date-fns';
-import { Activity, Search, RefreshCw, Filter } from 'lucide-react';
+import { Label } from '@/components/ui/label';
+import { useCameras } from '@/lib/use-cameras';
+import type { CameraStatus } from '@/lib/stream-check';
 
 interface StatusLog {
   id: number;
   cameraId: number;
-  cameraName: string;
-  status: string;
-  keterangan: string;
+  cameraName: string | null;
+  status: CameraStatus;
+  keterangan: string | null;
   createdAt: string;
 }
 
-interface Camera {
-  id: number;
-  nama: string;
+interface Filters {
+  cameraId: string;
+  status: string;
+  date: string;
 }
 
+const emptyFilters: Filters = { cameraId: '', status: 'all', date: '' };
+
+const selectClass =
+  'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30';
+
 export default function LogsPage() {
+  const { cameras } = useCameras();
   const [logs, setLogs] = useState<StatusLog[]>([]);
-  const [cameras, setCameras] = useState<Camera[]>([]);
   const [loading, setLoading] = useState(true);
-  
-  // Filters
-  const [filterCamera, setFilterCamera] = useState<string>('');
-  const [filterStatus, setFilterStatus] = useState<string>('all');
-  const [filterDate, setFilterDate] = useState<string>('');
+  const [failed, setFailed] = useState(false);
+  const [filters, setFilters] = useState<Filters>(emptyFilters);
 
-  const fetchLogs = async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (filterCamera) params.append('cameraId', filterCamera);
-      if (filterStatus !== 'all') params.append('status', filterStatus);
-      if (filterDate) params.append('startDate', filterDate);
-      if (filterDate) params.append('endDate', filterDate);
-
-      const res = await fetch(`/api/logs?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
+  // Initial load relies on loading starting as true; later loads go through fetchLogs.
+  const loadLogs = useCallback((f: Filters) => {
+    const params = new URLSearchParams();
+    if (f.cameraId) params.set('cameraId', f.cameraId);
+    if (f.status !== 'all') params.set('status', f.status);
+    if (f.date) {
+      // The chosen day in the browser's own time zone (WITA/WIB), not UTC.
+      const from = new Date(`${f.date}T00:00:00`);
+      const to = new Date(from);
+      to.setDate(to.getDate() + 1);
+      params.set('from', from.toISOString());
+      params.set('to', to.toISOString());
+    }
+    return fetch(`/api/logs?${params}`, { cache: 'no-store' })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data: StatusLog[]) => {
         setLogs(data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch logs:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchCameras = async () => {
-    try {
-      const res = await fetch('/api/cameras');
-      if (res.ok) {
-        const data = await res.json();
-        setCameras(data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch cameras:', error);
-    }
-  };
-
-  useEffect(() => {
-    fetchCameras();
-    fetchLogs();
+        setFailed(false);
+      })
+      .catch((error) => {
+        console.error('Failed to fetch logs:', error);
+        setFailed(true);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
-  const handleFilter = (e: React.FormEvent) => {
-    e.preventDefault();
-    fetchLogs();
+  useEffect(() => {
+    loadLogs(emptyFilters);
+  }, [loadLogs]);
+
+  const fetchLogs = (f: Filters) => {
+    setLoading(true);
+    loadLogs(f);
   };
 
-  const clearFilters = () => {
-    setFilterCamera('');
-    setFilterStatus('all');
-    setFilterDate('');
-    // Need to use setTimeout to ensure state is updated before fetching
-    setTimeout(() => {
-      fetchLogs();
-    }, 0);
+  const update = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
+
+  const resetFilters = () => {
+    setFilters(emptyFilters);
+    fetchLogs(emptyFilters);
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-zinc-950 text-zinc-50">
+    <div className="min-h-screen flex flex-col bg-background">
       <AdminNavbar />
-      
+
       <main className="flex-1 container mx-auto p-4 md:p-6 space-y-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Log Status Kamera</h1>
-          <p className="text-zinc-400">Riwayat kejadian dan perubahan status kamera.</p>
+          <p className="text-muted-foreground">Riwayat kejadian dan perubahan status kamera.</p>
         </div>
 
-        <Card className="border-zinc-800 bg-zinc-900/50">
-          <CardHeader className="pb-4 border-b border-zinc-800/50">
+        <Card>
+          <CardHeader className="border-b border-border">
             <CardTitle className="text-lg flex items-center">
-              <Filter className="w-4 h-4 mr-2 text-blue-500" />
+              <Filter className="w-4 h-4 mr-2 text-primary" />
               Filter Log
             </CardTitle>
           </CardHeader>
-          <CardContent className="pt-4">
-            <form onSubmit={handleFilter} className="flex flex-col md:flex-row gap-4 items-end">
+          <CardContent>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                fetchLogs(filters);
+              }}
+              className="flex flex-col md:flex-row gap-4 items-end"
+            >
               <div className="space-y-2 flex-1 w-full">
-                <label className="text-sm font-medium text-zinc-300">Kamera</label>
-                <select 
-                  value={filterCamera} 
-                  onChange={(e) => setFilterCamera(e.target.value)}
-                  className="flex h-10 w-full items-center justify-between rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                <Label htmlFor="filter-camera">Kamera</Label>
+                <select
+                  id="filter-camera"
+                  value={filters.cameraId}
+                  onChange={(e) => update({ cameraId: e.target.value })}
+                  className={selectClass}
                 >
                   <option value="">Semua Kamera</option>
-                  {cameras.map(cam => (
-                    <option key={cam.id} value={cam.id}>{cam.nama}</option>
+                  {cameras.map((cam) => (
+                    <option key={cam.id} value={cam.id}>
+                      {cam.nama}
+                    </option>
                   ))}
                 </select>
               </div>
-              
+
               <div className="space-y-2 flex-1 w-full">
-                <label className="text-sm font-medium text-zinc-300">Status</label>
-                <select 
-                  value={filterStatus} 
-                  onChange={(e) => setFilterStatus(e.target.value)}
-                  className="flex h-10 w-full items-center justify-between rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                <Label htmlFor="filter-status">Status</Label>
+                <select
+                  id="filter-status"
+                  value={filters.status}
+                  onChange={(e) => update({ status: e.target.value })}
+                  className={selectClass}
                 >
                   <option value="all">Semua Status</option>
                   <option value="online">Online</option>
@@ -135,21 +144,16 @@ export default function LogsPage() {
               </div>
 
               <div className="space-y-2 flex-1 w-full">
-                <label className="text-sm font-medium text-zinc-300">Tanggal</label>
-                <Input 
-                  type="date" 
-                  value={filterDate}
-                  onChange={(e) => setFilterDate(e.target.value)}
-                  className="bg-zinc-950 border-zinc-800 text-zinc-300"
-                />
+                <Label htmlFor="filter-date">Tanggal</Label>
+                <Input id="filter-date" type="date" value={filters.date} onChange={(e) => update({ date: e.target.value })} />
               </div>
 
-              <div className="flex space-x-2 w-full md:w-auto">
-                <Button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white flex-1 md:flex-none">
+              <div className="flex gap-2 w-full md:w-auto">
+                <Button type="submit" className="flex-1 md:flex-none">
                   <Search className="w-4 h-4 mr-2" />
                   Cari
                 </Button>
-                <Button type="button" variant="outline" onClick={clearFilters} className="border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:text-white">
+                <Button type="button" variant="outline" onClick={resetFilters}>
                   Reset
                 </Button>
               </div>
@@ -157,57 +161,46 @@ export default function LogsPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-zinc-800 bg-zinc-900/50 overflow-hidden">
-          <div className="flex justify-between items-center p-4 border-b border-zinc-800">
-            <h3 className="font-semibold text-lg flex items-center">
-              <Activity className="w-5 h-5 mr-2 text-blue-500" />
+        <Card className="py-0 gap-0">
+          <div className="flex justify-between items-center p-4 border-b border-border">
+            <h2 className="font-semibold text-lg flex items-center">
+              <Activity className="w-5 h-5 mr-2 text-primary" />
               Hasil ({logs.length} Log)
-            </h3>
-            <Button variant="ghost" size="sm" onClick={fetchLogs} disabled={loading} className="text-zinc-400 hover:text-white">
+            </h2>
+            <Button variant="ghost" size="sm" onClick={() => fetchLogs(filters)} disabled={loading}>
               <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
               Refresh
             </Button>
           </div>
-          
+
           <div className="overflow-x-auto">
             <Table>
-              <TableHeader className="bg-zinc-950/50">
-                <TableRow className="border-zinc-800 hover:bg-transparent">
-                  <TableHead className="w-[180px] text-zinc-400">Waktu</TableHead>
-                  <TableHead className="text-zinc-400">Kamera</TableHead>
-                  <TableHead className="w-[120px] text-zinc-400">Status</TableHead>
-                  <TableHead className="text-zinc-400">Keterangan</TableHead>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[190px]">Waktu</TableHead>
+                  <TableHead>Kamera</TableHead>
+                  <TableHead className="w-[120px]">Status</TableHead>
+                  <TableHead>Keterangan</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {loading ? (
+                {loading || failed || logs.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="h-32 text-center text-zinc-500">
-                      Memuat data...
-                    </TableCell>
-                  </TableRow>
-                ) : logs.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="h-32 text-center text-zinc-500">
-                      Tidak ada log ditemukan.
+                    <TableCell colSpan={4} className={`h-32 text-center ${failed && !loading ? 'text-destructive' : 'text-muted-foreground'}`}>
+                      {loading ? 'Memuat data...' : failed ? 'Gagal memuat log. Coba Refresh.' : 'Tidak ada log ditemukan.'}
                     </TableCell>
                   </TableRow>
                 ) : (
                   logs.map((log) => (
-                    <TableRow key={log.id} className="border-zinc-800 hover:bg-zinc-800/30">
-                      <TableCell className="font-mono text-xs text-zinc-400">
-                        {format(new Date(log.createdAt), 'dd MMM yyyy HH:mm:ss')}
+                    <TableRow key={log.id}>
+                      <TableCell className="font-mono text-xs text-muted-foreground">
+                        {format(new Date(log.createdAt), 'dd MMM yyyy HH:mm:ss', { locale: localeId })}
                       </TableCell>
                       <TableCell className="font-medium">{log.cameraName || `Kamera ID ${log.cameraId}`}</TableCell>
                       <TableCell>
-                        <Badge 
-                          variant={log.status === 'online' ? 'default' : 'destructive'}
-                          className={log.status === 'online' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : ''}
-                        >
-                          {log.status.toUpperCase()}
-                        </Badge>
+                        <StatusBadge status={log.status} />
                       </TableCell>
-                      <TableCell className="text-zinc-400">{log.keterangan || '-'}</TableCell>
+                      <TableCell className="text-muted-foreground">{log.keterangan || '-'}</TableCell>
                     </TableRow>
                   ))
                 )}

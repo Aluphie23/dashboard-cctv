@@ -1,12 +1,11 @@
 import { betterAuth } from "better-auth";
-import Database from "better-sqlite3";
-import path from "path";
-
-const sqlite = new Database(path.join(process.cwd(), "sqlite.db"));
+import { sqlite } from "@/db";
 
 export const auth = betterAuth({
     database: sqlite,
+    // Public sign-up is off: admin accounts are created with `npm run seed:user`.
     emailAndPassword: {
         enabled: true,
+        disableSignUp: true,
     },
 });

@@ -1,30 +1,24 @@
-import { betterFetch } from "@better-fetch/fetch";
-import type { auth } from "@/lib/auth";
 import { NextResponse, type NextRequest } from "next/server";
+import { auth } from "@/lib/auth";
 
-type Session = typeof auth.$Infer.Session;
-
+// Convenience redirects only: every API route still checks the session itself.
 export default async function proxy(request: NextRequest) {
-    const isApiAuthRoute = request.nextUrl.pathname.startsWith("/api/auth");
+    const { pathname } = request.nextUrl;
+    const isPublicRoute =
+        pathname === "/" ||
+        pathname === "/map" ||
+        pathname === "/api/cameras" ||
+        pathname.startsWith("/api/auth");
 
-    if (isApiAuthRoute) {
+    // API routes answer 401 themselves; a redirect would hand fetch() an HTML page.
+    if (isPublicRoute || pathname.startsWith("/api/")) {
         return NextResponse.next();
     }
 
-    const { data: session } = await betterFetch<Session>(
-        "/api/auth/get-session",
-        {
-            baseURL: request.nextUrl.origin,
-            headers: {
-                cookie: request.headers.get("cookie") || "",
-            },
-        },
-    );
+    const session = await auth.api.getSession({ headers: request.headers });
+    const isLoginPage = pathname === "/login";
 
-    const isLoginPage = request.nextUrl.pathname.startsWith("/login");
-    const isPublicRoute = request.nextUrl.pathname === "/" || request.nextUrl.pathname.startsWith("/api/cameras") || request.nextUrl.pathname.startsWith("/map");
-
-    if (!session && !isLoginPage && !isPublicRoute) {
+    if (!session && !isLoginPage) {
         return NextResponse.redirect(new URL("/login", request.url));
     }
 
@@ -36,5 +30,6 @@ export default async function proxy(request: NextRequest) {
 }
 
 export const config = {
-    matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+    // Skip Next internals and any file with an extension (public/ assets).
+    matcher: ["/((?!_next/static|_next/image|.*\\..*).*)"],
 };

@@ -62,5 +62,5 @@ export const statusLogs = sqliteTable('status_log', {
   cameraId: integer('cameraId').notNull().references(() => cameras.id),
   status: text('status', { enum: ['online', 'offline', 'error'] }).notNull(),
   keterangan: text('keterangan'),
-  createdAt: integer('createdAt', { mode: 'timestamp' }).defaultNow().notNull(),
+  createdAt: integer('createdAt', { mode: 'timestamp' }).$defaultFn(() => new Date()).notNull(),
 });

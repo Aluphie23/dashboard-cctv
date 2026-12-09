@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "tsx --test 'src/**/*.test.ts'",
+    "db:push": "drizzle-kit push",
+    "db:seed": "tsx src/db/seed.ts",
+    "db:seed-user": "tsx --env-file-if-exists=.env src/db/seed-user.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

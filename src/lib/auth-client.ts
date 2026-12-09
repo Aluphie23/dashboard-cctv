@@ -1,5 +1,4 @@
 import { createAuthClient } from "better-auth/react"
 
-export const authClient = createAuthClient({
-    baseURL: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000" // the base url of your auth server
-})
+// No baseURL: the client talks to the same origin the page was served from.
+export const authClient = createAuthClient()

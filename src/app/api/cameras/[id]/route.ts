@@ -1,50 +1,51 @@
 import { NextResponse } from 'next/server';
+import { headers } from 'next/headers';
+import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { cameras, statusLogs } from '@/db/schema';
-import { eq } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
-import { headers } from 'next/headers';
+import type { CameraStatus } from '@/lib/stream-check';
+
+const statuses: CameraStatus[] = ['online', 'offline', 'error'];
 
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth.api.getSession({
-      headers: await headers()
-    });
-
+    const session = await auth.api.getSession({ headers: await headers() });
     if (!session) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await request.json();
-    const { status } = body;
-
-    if (!status || !['online', 'offline', 'error'].includes(status)) {
+    const { status } = await request.json().catch(() => ({}));
+    if (!statuses.includes(status)) {
       return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
     }
 
-    // Await params if it's considered a Promise in Next 15+ dynamic route segments
-    const resolvedParams = await params;
-    const cameraId = parseInt(resolvedParams.id);
-
-    if (isNaN(cameraId)) {
+    const cameraId = Number((await params).id);
+    if (!Number.isInteger(cameraId)) {
       return NextResponse.json({ error: 'Invalid camera ID' }, { status: 400 });
     }
 
-    // Update camera status
-    await db.update(cameras)
-      .set({ status: status as any, updatedAt: new Date() })
-      .where(eq(cameras.id, cameraId));
-
-    // Insert log
-    await db.insert(statusLogs).values({
-      cameraId,
-      status: status as any,
-      keterangan: `Status diubah secara manual menjadi ${status} oleh petugas`,
+    const updated = db.transaction((tx) => {
+      const rows = tx.update(cameras)
+        .set({ status, updatedAt: new Date() })
+        .where(eq(cameras.id, cameraId))
+        .returning({ id: cameras.id })
+        .all();
+      if (rows.length === 0) return false;
+      tx.insert(statusLogs).values({
+        cameraId,
+        status,
+        keterangan: `Status diubah secara manual menjadi ${status} oleh ${session.user.name}`,
+      }).run();
+      return true;
     });
 
+    if (!updated) {
+      return NextResponse.json({ error: 'Camera not found' }, { status: 404 });
+    }
     return NextResponse.json({ success: true, status });
   } catch (error) {
     console.error('Error updating camera status:', error);

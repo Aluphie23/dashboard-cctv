@@ -21,20 +21,20 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const { data, error } = await authClient.signIn.email({
+      const { error } = await authClient.signIn.email({
         email,
         password,
       });
 
       if (error) {
-        toast.error(error.message || 'Login failed');
+        toast.error(error.message || 'Email atau password salah');
       } else {
-        toast.success('Login successful');
+        toast.success('Berhasil masuk');
         router.push('/admin');
         router.refresh();
       }
-    } catch (err) {
-      toast.error('An unexpected error occurred');
+    } catch {
+      toast.error('Terjadi kesalahan, coba lagi');
     } finally {
       setLoading(false);
     }
@@ -119,7 +119,8 @@ export default function LoginPage() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@kominfo.go.id"
+                  placeholder="nama@instansi.go.id"
+                  autoComplete="username"
                   className="pl-11 h-12 bg-zinc-900/50 border-zinc-800 text-white placeholder:text-zinc-600 focus-visible:ring-1 focus-visible:ring-blue-500/50 focus-visible:border-blue-500/50 transition-all rounded-xl"
                   required
                 />
@@ -140,6 +141,7 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
+                  autoComplete="current-password"
                   className="pl-11 h-12 bg-zinc-900/50 border-zinc-800 text-white placeholder:text-zinc-600 focus-visible:ring-1 focus-visible:ring-blue-500/50 focus-visible:border-blue-500/50 transition-all rounded-xl"
                   required
                 />

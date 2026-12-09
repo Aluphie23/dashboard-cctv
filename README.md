@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Dashboard CCTV
 
-## Getting Started
+Dasbor pemantauan CCTV berbasis Next.js 16, Better Auth, dan SQLite (Drizzle ORM).
 
-First, run the development server:
+- `/`: grid kamera publik dengan live stream HLS
+- `/map`: peta lokasi kamera
+- `/login`: masuk untuk petugas
+- `/admin`: grid kamera untuk petugas, aktif/nonaktifkan kamera, cek status stream
+- `/admin/map`: peta lokasi kamera untuk petugas
+- `/admin/logs`: riwayat perubahan status dengan filter kamera, status, dan tanggal
+
+## Menjalankan secara lokal
+
+Butuh Node.js 22 atau lebih baru.
 
 ```bash
+npm install
+cp .env.example .env   # lalu isi BETTER_AUTH_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
+npm run db:push        # membuat tabel di sqlite.db
+npm run db:seed        # mengisi 3 kamera contoh (menghapus kamera & log yang ada)
+npm run db:seed-user   # membuat akun petugas dari ADMIN_EMAIL / ADMIN_PASSWORD
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**Punya `sqlite.db` lama?** Jalankan `npm run db:push`, lalu perbaiki waktu log lama
+(dulu tersimpan dalam milidetik sehingga tampil sebagai tahun 58000-an):
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+sqlite3 sqlite.db "UPDATE status_log SET createdAt = createdAt / 1000 WHERE createdAt > 100000000000;"
+```
 
-## Learn More
+Atau cukup jalankan `npm run db:seed` jika data log lama tidak perlu disimpan.
 
-To learn more about Next.js, take a look at the following resources:
+## Akun petugas
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Pendaftaran akun lewat web dimatikan. Akun petugas hanya dibuat dengan `npm run db:seed-user`.
+Menjalankan perintah yang sama dengan email yang sudah ada akan **mengganti password-nya**
+dan mengeluarkan semua sesi login lama.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Cek status kamera
 
-## Deploy on Vercel
+Tombol **Cek Status** di `/admin` mengambil playlist HLS setiap kamera (batas waktu 5 detik):
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Hasil                                      | Status    |
+| ------------------------------------------ | --------- |
+| Playlist valid (`#EXTM3U`)                 | `online`  |
+| Server menjawab, tetapi bukan playlist HLS | `error`   |
+| Tidak ada jawaban                          | `offline` |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Hanya kamera yang statusnya berubah yang dicatat di log.
+
+## Perintah lain
+
+```bash
+npm run lint
+npm test     # tes pengecekan stream
+npm run build && npm start
+```
+
+## Catatan keamanan
+
+- `sqlite.db` dan `.env` tidak boleh masuk git (sudah ada di `.gitignore`).
+- `BETTER_AUTH_SECRET` wajib diisi di production.
+- URL stream (`urlHls`) bisa dilihat publik lewat `/api/cameras`, karena dasbor publik
+  memutarnya langsung di browser. Jangan memakai URL yang berisi username/password.

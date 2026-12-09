@@ -1,12 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { cameras } from '@/db/schema';
-import { auth } from '@/lib/auth';
-import { headers } from 'next/headers';
 
-export async function GET(request: Request) {
+// Public on purpose: the public dashboard and map need the list and stream URLs.
+export async function GET() {
   try {
-
     const allCameras = await db.select().from(cameras);
     return NextResponse.json(allCameras);
   } catch (error) {
