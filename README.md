@@ -51,6 +51,10 @@ Tombol **Cek Status** di `/admin` mengambil playlist HLS setiap kamera (batas wa
 
 Hanya kamera yang statusnya berubah yang dicatat di log.
 
+Pengecekan juga bisa berjalan otomatis. Isi `STATUS_CHECK_INTERVAL_SECONDS` di `.env`
+(misalnya `60`), lalu jalankan ulang server. Kosong atau `0` berarti mati.
+Catatan: pengecekan otomatis menimpa status yang diubah manual lewat tombol aktif/nonaktif.
+
 ## Perintah lain
 
 ```bash
